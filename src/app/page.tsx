@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import AppNavbar from "@/components/app-navbar";
+import PurwokertoSearchSheet from "@/components/purwokerto-search-sheet";
 import { getKosts } from "@/lib/api";
 import type { KostItem } from "@/lib/types";
 
@@ -76,10 +78,15 @@ function RibbonBackground() {
   );
 }
 
+function getApiOrigin() {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || "";
+  return base.replace(/\/api\/v1\/?$/, "");
+}
+
 function getImageUrl(path?: string) {
   if (!path) return "";
   if (path.startsWith("http")) return path;
-  return `http://127.0.0.1:8000${path}`;
+  return `${getApiOrigin()}${path}`;
 }
 
 function formatPrice(value?: string | number) {
@@ -105,6 +112,7 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [searchSheetOpen, setSearchSheetOpen] = useState(false);
 
   useEffect(() => {
     const run = async () => {
@@ -134,47 +142,7 @@ export default function HomePage() {
     <main className="relative min-h-screen overflow-hidden bg-[#f7f8fa] text-slate-950">
       <RibbonBackground />
 
-      <header className="relative z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link
-            href="/"
-            className="text-3xl font-extrabold tracking-tight text-blue-700"
-          >
-            Ngekost.id
-          </Link>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            <Link href="/" className="text-sm font-semibold text-slate-950">
-              Beranda
-            </Link>
-            <Link
-              href="/rooms"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Kamar
-            </Link>
-            <Link
-              href="/dashboard"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/login"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Masuk
-            </Link>
-          </nav>
-
-          <Link
-            href="/register"
-            className="rounded-full border border-blue-600 px-5 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
-          >
-            Daftar
-          </Link>
-        </div>
-      </header>
+      <AppNavbar mode="guest" current="home" />
 
       <section className="relative z-10 mx-auto max-w-7xl px-6 pt-14 pb-10">
         <div className="mx-auto max-w-4xl text-center">
@@ -189,8 +157,8 @@ export default function HomePage() {
           </h1>
 
           <p className="mx-auto mt-8 max-w-3xl text-xl leading-9 text-slate-700 md:text-2xl">
-            Jelajahi kost terbaik, lihat detailnya, lalu lanjutkan ke pemilihan
-            kamar dan booking dengan pengalaman yang lebih cepat dan lebih rapi.
+            Cari kost di Purwokerto dan sekitarnya untuk mahasiswa, pekerja,
+            maupun pendatang dengan pengalaman yang lebih cepat dan rapi.
           </p>
 
           <form
@@ -203,8 +171,9 @@ export default function HomePage() {
             <input
               type="text"
               value={searchInput}
+              onClick={() => setSearchSheetOpen(true)}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Cari nama kost, alamat, atau fasilitas..."
+              placeholder="Cari kos di Purwokerto, UNSOED, Sokaraja..."
               className="h-14 flex-1 rounded-2xl border border-slate-200 bg-white px-5 text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-blue-500"
             />
             <button
@@ -215,19 +184,9 @@ export default function HomePage() {
             </button>
           </form>
 
-          <div className="mx-auto mt-8 grid max-w-4xl gap-4 md:grid-cols-3">
-            <div className="rounded-3xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur">
-              <p className="text-sm text-slate-500">Total hasil</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">{totalKost}</p>
-            </div>
-            <div className="rounded-3xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur">
-              <p className="text-sm text-slate-500">Alur</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">Lihat detail</p>
-            </div>
-            <div className="rounded-3xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur">
-              <p className="text-sm text-slate-500">Next step</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">Pilih kamar</p>
-            </div>
+          <div className="mx-auto mt-8 max-w-sm rounded-3xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur">
+            <p className="text-sm text-slate-500">Total hasil</p>
+            <p className="mt-2 text-2xl font-bold text-slate-900">{totalKost}</p>
           </div>
         </div>
       </section>
@@ -276,7 +235,6 @@ export default function HomePage() {
                 >
                   <div className="h-64 bg-slate-100">
                     {image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={image}
                         alt={kost.name}
@@ -333,6 +291,17 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      <PurwokertoSearchSheet
+        open={searchSheetOpen}
+        value={searchInput}
+        onClose={() => setSearchSheetOpen(false)}
+        onChange={setSearchInput}
+        onSubmit={(value) => {
+          setSearchInput(value);
+          setSearchTerm(value);
+        }}
+      />
     </main>
   );
 }

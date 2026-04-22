@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import AppNavbar from "@/components/app-navbar";
 import { login } from "@/lib/api";
 import { setTokens } from "@/lib/auth";
 
@@ -106,35 +107,7 @@ export default function LoginPage() {
     <main className="relative min-h-screen overflow-hidden bg-[#f7f8fa] text-slate-950">
       <RibbonBackground />
 
-      <header className="relative z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="text-3xl font-extrabold tracking-tight text-blue-700">
-            Ngekost.id
-          </Link>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            <Link href="/" className="text-sm font-semibold text-slate-700 transition hover:text-slate-950">
-              Beranda
-            </Link>
-            <Link href="/register" className="text-sm font-semibold text-slate-700 transition hover:text-slate-950">
-              Cari Kost
-            </Link>
-            <Link href="/me" className="text-sm font-semibold text-slate-700 transition hover:text-slate-950">
-              Profil
-            </Link>
-            <Link href="/login" className="text-sm font-semibold text-slate-950">
-              Masuk
-            </Link>
-          </nav>
-
-          <Link
-            href="/register"
-            className="rounded-full border border-blue-600 px-5 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
-          >
-            Daftar
-          </Link>
-        </div>
-      </header>
+      <AppNavbar mode="guest" current="login" />
 
       <section className="relative z-10 mx-auto flex min-h-[calc(100vh-84px)] max-w-7xl items-center px-6 py-12">
         <div className="grid w-full gap-10 lg:grid-cols-[1fr_480px] lg:items-center">
@@ -155,21 +128,6 @@ export default function LoginPage() {
               Login untuk membuka profil, booking, dan seluruh pengalaman tenant
               yang sudah terhubung ke backend Ngekost.id.
             </p>
-
-            <div className="mt-10 grid max-w-2xl gap-4 sm:grid-cols-3">
-              <div className="rounded-3xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur">
-                <p className="text-sm text-slate-500">Akses</p>
-                <p className="mt-2 text-2xl font-bold text-slate-900">Profil</p>
-              </div>
-              <div className="rounded-3xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur">
-                <p className="text-sm text-slate-500">Data</p>
-                <p className="mt-2 text-2xl font-bold text-slate-900">Aman</p>
-              </div>
-              <div className="rounded-3xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_rgba(15,23,42,0.06)] backdrop-blur">
-                <p className="text-sm text-slate-500">Alur</p>
-                <p className="mt-2 text-2xl font-bold text-slate-900">Praktis</p>
-              </div>
-            </div>
           </div>
 
           <div className="rounded-[32px] border border-white/60 bg-white/80 p-8 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl">

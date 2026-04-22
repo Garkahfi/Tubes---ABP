@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import AppNavbar from "@/components/app-navbar";
 import { createBooking, getKostDetail } from "@/lib/api";
 import type { KostDetail, KostRoom } from "@/lib/types";
 
@@ -77,10 +78,15 @@ function RibbonBackground() {
   );
 }
 
+function getApiOrigin() {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || "";
+  return base.replace(/\/api\/v1\/?$/, "");
+}
+
 function getImageUrl(path?: string) {
   if (!path) return "";
   if (path.startsWith("http")) return path;
-  return `http://127.0.0.1:8000${path}`;
+  return `${getApiOrigin()}${path}`;
 }
 
 function formatPrice(value?: string | number) {
@@ -204,50 +210,18 @@ export default function KostDetailPage() {
     <main className="relative min-h-screen overflow-hidden bg-[#f7f8fa] text-slate-950">
       <RibbonBackground />
 
-      <header className="relative z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+      <AppNavbar
+        mode="user"
+        current="rooms"
+        rightAction={
           <Link
-            href="/"
-            className="text-3xl font-extrabold tracking-tight text-blue-700"
-          >
-            Ngekost.id
-          </Link>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            <Link
-              href="/"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Beranda
-            </Link>
-            <Link
-              href="/rooms"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Kamar
-            </Link>
-            <Link
-              href="/dashboard"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/login"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Masuk
-            </Link>
-          </nav>
-
-          <Link
-            href="/register"
+            href="/rooms"
             className="rounded-full border border-blue-600 px-5 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
           >
-            Daftar
+            Lihat Semua Kamar
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       <section className="relative z-10 mx-auto max-w-7xl px-6 py-10">
         {loading && (
@@ -268,7 +242,6 @@ export default function KostDetailPage() {
               <div className="overflow-hidden rounded-[36px] border border-white/60 bg-white/85 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl">
                 <div className="h-[380px] bg-slate-100">
                   {heroImage ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={heroImage}
                       alt={kost.name}
@@ -322,18 +295,12 @@ export default function KostDetailPage() {
                   </p>
                 </div>
 
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Link
-                    href="/"
-                    className="rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-                  >
-                    Kembali
-                  </Link>
+                <div className="mt-6">
                   <Link
                     href="/rooms"
-                    className="rounded-full bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:opacity-90"
+                    className="inline-flex rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
                   >
-                    Lihat Semua Kamar
+                    Kembali ke daftar kamar
                   </Link>
                 </div>
               </div>
@@ -358,7 +325,6 @@ export default function KostDetailPage() {
                     >
                       <div className="h-56 bg-slate-100">
                         {img.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={getImageUrl(img.image)}
                             alt={img.caption || kost.name}
@@ -414,7 +380,6 @@ export default function KostDetailPage() {
                         >
                           <div className="h-44 bg-slate-100">
                             {roomImage ? (
-                              // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 src={roomImage}
                                 alt={room.room_number}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import AppNavbar from "@/components/app-navbar";
 import { createBooking, getRooms } from "@/lib/api";
 import type { RoomItem } from "@/lib/types";
 
@@ -68,10 +69,15 @@ function formatPrice(value: string | number | undefined) {
   }).format(amount);
 }
 
+function getApiOrigin() {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || "";
+  return base.replace(/\/api\/v1\/?$/, "");
+}
+
 function getImageUrl(path?: string) {
   if (!path) return "";
   if (path.startsWith("http")) return path;
-  return `http://127.0.0.1:8000${path}`;
+  return `${getApiOrigin()}${path}`;
 }
 
 function todayPlusOne() {
@@ -157,35 +163,18 @@ export default function RoomsPage() {
     <main className="relative min-h-screen overflow-hidden bg-[#f7f8fa] text-slate-950">
       <RibbonBackground />
 
-      <header className="relative z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="text-3xl font-extrabold tracking-tight text-blue-700">
-            Ngekost.id
-          </Link>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            <Link href="/" className="text-sm font-semibold text-slate-700 transition hover:text-slate-950">
-              Beranda
-            </Link>
-            <Link href="/dashboard" className="text-sm font-semibold text-slate-700 transition hover:text-slate-950">
-              Dashboard
-            </Link>
-            <Link href="/rooms" className="text-sm font-semibold text-slate-950">
-              Kamar
-            </Link>
-            <Link href="/me" className="text-sm font-semibold text-slate-700 transition hover:text-slate-950">
-              Profil
-            </Link>
-          </nav>
-
+      <AppNavbar
+        mode="user"
+        current="rooms"
+        rightAction={
           <Link
-            href="/dashboard"
+            href="/bookings"
             className="rounded-full border border-blue-600 px-5 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
           >
-            Dashboard
+            Booking Saya
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       <section className="relative z-10 mx-auto max-w-7xl px-6 py-10">
         <div className="mb-8">
@@ -207,7 +196,7 @@ export default function RoomsPage() {
             className={`rounded-full px-5 py-2.5 text-sm font-semibold transition ${
               statusFilter === "available"
                 ? "bg-blue-700 text-white"
-                : "bg-white text-slate-700 border border-slate-200"
+                : "border border-slate-200 bg-white text-slate-700"
             }`}
           >
             Available
@@ -218,7 +207,7 @@ export default function RoomsPage() {
             className={`rounded-full px-5 py-2.5 text-sm font-semibold transition ${
               statusFilter === "booked"
                 ? "bg-blue-700 text-white"
-                : "bg-white text-slate-700 border border-slate-200"
+                : "border border-slate-200 bg-white text-slate-700"
             }`}
           >
             Booked
@@ -229,7 +218,7 @@ export default function RoomsPage() {
             className={`rounded-full px-5 py-2.5 text-sm font-semibold transition ${
               statusFilter === "occupied"
                 ? "bg-blue-700 text-white"
-                : "bg-white text-slate-700 border border-slate-200"
+                : "border border-slate-200 bg-white text-slate-700"
             }`}
           >
             Occupied
@@ -274,7 +263,6 @@ export default function RoomsPage() {
                     >
                       <div className="h-52 bg-slate-100">
                         {image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={image}
                             alt={room.room_number}
@@ -331,7 +319,7 @@ export default function RoomsPage() {
                             }}
                             className="rounded-full bg-slate-950 px-5 py-2.5 text-sm font-bold text-white transition hover:opacity-90"
                           >
-                            Booking
+                            Pilih
                           </button>
                         </div>
                       </div>

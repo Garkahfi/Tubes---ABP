@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import AppNavbar from "@/components/app-navbar";
 import { getMyBookings } from "@/lib/api";
 import type { BookingItem } from "@/lib/types";
 
@@ -174,47 +175,18 @@ export default function BookingsPage() {
     <main className="relative min-h-screen overflow-hidden bg-[#f7f8fa] text-slate-950">
       <RibbonBackground />
 
-      <header className="relative z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link
-            href="/"
-            className="text-3xl font-extrabold tracking-tight text-blue-700"
-          >
-            Ngekost.id
-          </Link>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            <Link
-              href="/"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Beranda
-            </Link>
-            <Link
-              href="/dashboard"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Dashboard
-            </Link>
-            <Link href="/bookings" className="text-sm font-semibold text-slate-950">
-              Bookings
-            </Link>
-            <Link
-              href="/rooms"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Kamar
-            </Link>
-          </nav>
-
+      <AppNavbar
+        mode="user"
+        current="bookings"
+        rightAction={
           <Link
             href="/rooms"
             className="rounded-full border border-blue-600 px-5 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
           >
             Booking Baru
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       <section className="relative z-10 mx-auto max-w-7xl px-6 py-10">
         <div className="mb-8">
@@ -361,12 +333,6 @@ export default function BookingsPage() {
                       className="rounded-full bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:opacity-90"
                     >
                       Lihat Detail
-                    </Link>
-                    <Link
-                      href="/rooms"
-                      className="rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
-                    >
-                      Booking Lagi
                     </Link>
                   </div>
                 </div>

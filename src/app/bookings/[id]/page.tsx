@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import AppNavbar from "@/components/app-navbar";
+import { apiFetch, refreshAccessToken } from "@/lib/api";
+import { getAccessToken } from "@/lib/auth";
 import type { BookingResponse } from "@/lib/types";
 
 function RibbonBackground() {
@@ -123,10 +125,15 @@ function formatDate(value?: string) {
   }).format(date);
 }
 
+function getApiOrigin() {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || "";
+  return base.replace(/\/api\/v1\/?$/, "");
+}
+
 function getImageUrl(path?: string) {
   if (!path) return "";
   if (path.startsWith("http")) return path;
-  return `http://127.0.0.1:8000${path}`;
+  return `${getApiOrigin()}${path}`;
 }
 
 function isImageFile(file: File) {
@@ -137,6 +144,94 @@ function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function uploadPaymentProof(params: {
+  bookingId: string;
+  file: File;
+  onProgress?: (percent: number) => void;
+}) {
+  const { bookingId, file, onProgress } = params;
+
+  let token = getAccessToken();
+
+  if (!token) {
+    token = await refreshAccessToken();
+  }
+
+  if (!token) {
+    throw new Error("Sesi login tidak ditemukan atau sudah habis. Silakan login ulang.");
+  }
+
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const uploadOnce = (bearer: string) =>
+    new Promise<{ status: number; data: unknown }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+
+      xhr.open(
+        "POST",
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}/bookings/${bookingId}/upload_payment/`
+      );
+
+      xhr.setRequestHeader("Authorization", `Bearer ${bearer}`);
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          const percent = Math.round((event.loaded / event.total) * 100);
+          onProgress(percent);
+        }
+      };
+
+      xhr.onload = () => {
+        let response: unknown = null;
+
+        try {
+          response = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+        } catch {
+          response = null;
+        }
+
+        resolve({
+          status: xhr.status,
+          data: response,
+        });
+      };
+
+      xhr.onerror = () => {
+        reject(new Error("Terjadi kesalahan jaringan saat upload."));
+      };
+
+      xhr.send(formData);
+    });
+
+  let result = await uploadOnce(token);
+
+  if (result.status === 401) {
+    const newAccess = await refreshAccessToken();
+
+    if (!newAccess) {
+      throw new Error("Sesi login sudah habis. Silakan login ulang.");
+    }
+
+    result = await uploadOnce(newAccess);
+  }
+
+  const responseData = result.data as
+    | { detail?: string; pesan?: string; image?: string[] }
+    | null;
+
+  if (result.status < 200 || result.status >= 300) {
+    throw new Error(
+      responseData?.detail ||
+        responseData?.pesan ||
+        responseData?.image?.[0] ||
+        "Upload bukti pembayaran gagal."
+    );
+  }
+
+  return responseData;
 }
 
 export default function BookingDetailPage() {
@@ -268,66 +363,16 @@ export default function BookingDetailPage() {
     setUploadMessage("");
 
     try {
-      const token = localStorage.getItem("access");
-      if (!token) {
-        throw new Error("Token login tidak ditemukan. Silakan login ulang.");
-      }
-
-      const formData = new FormData();
-      formData.append("image", selectedFile);
-
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-
-        xhr.open(
-          "POST",
-          `${process.env.NEXT_PUBLIC_API_BASE_URL}/bookings/${bookingId}/upload_payment/`
-        );
-
-        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-
-        xhr.upload.onprogress = (event) => {
-          if (event.lengthComputable) {
-            const percent = Math.round((event.loaded / event.total) * 100);
-            setUploadProgress(percent);
-          }
-        };
-
-        xhr.onload = () => {
-          try {
-            const response = xhr.responseText ? JSON.parse(xhr.responseText) : null;
-
-            if (xhr.status >= 200 && xhr.status < 300) {
-              setUploadMessage(
-                response?.pesan || "Bukti pembayaran berhasil diunggah."
-              );
-              resolve();
-            } else {
-              reject(
-                new Error(
-                  response?.detail ||
-                    response?.pesan ||
-                    response?.image?.[0] ||
-                    "Upload bukti pembayaran gagal."
-                )
-              );
-            }
-          } catch {
-            if (xhr.status >= 200 && xhr.status < 300) {
-              setUploadMessage("Bukti pembayaran berhasil diunggah.");
-              resolve();
-            } else {
-              reject(new Error("Upload bukti pembayaran gagal."));
-            }
-          }
-        };
-
-        xhr.onerror = () => {
-          reject(new Error("Terjadi kesalahan jaringan saat upload."));
-        };
-
-        xhr.send(formData);
+      const response = await uploadPaymentProof({
+        bookingId,
+        file: selectedFile,
+        onProgress: setUploadProgress,
       });
+
+      setUploadMessage(
+        (response as { pesan?: string } | null)?.pesan ||
+          "Bukti pembayaran berhasil diunggah."
+      );
 
       const freshBooking = await apiFetch<BookingResponse>(`/bookings/${bookingId}/`);
       setBooking(freshBooking);
@@ -344,50 +389,18 @@ export default function BookingDetailPage() {
     <main className="relative min-h-screen overflow-hidden bg-[#f7f8fa] text-slate-950">
       <RibbonBackground />
 
-      <header className="relative z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link
-            href="/"
-            className="text-3xl font-extrabold tracking-tight text-blue-700"
-          >
-            Ngekost.id
-          </Link>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            <Link
-              href="/"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Beranda
-            </Link>
-            <Link
-              href="/dashboard"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/bookings"
-              className="text-sm font-semibold text-slate-950"
-            >
-              Bookings
-            </Link>
-            <Link
-              href="/rooms"
-              className="text-sm font-semibold text-slate-700 transition hover:text-slate-950"
-            >
-              Kamar
-            </Link>
-          </nav>
-
+      <AppNavbar
+        mode="user"
+        current="bookings"
+        rightAction={
           <Link
             href="/bookings"
             className="rounded-full border border-blue-600 px-5 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
           >
             Kembali
           </Link>
-        </div>
-      </header>
+        }
+      />
 
       <section className="relative z-10 mx-auto max-w-7xl px-6 py-10">
         {loading && (
@@ -464,18 +477,12 @@ export default function BookingDetailPage() {
                 </div>
               </div>
 
-              <div className="mt-8 flex flex-wrap gap-3">
+              <div className="mt-8">
                 <Link
                   href="/bookings"
-                  className="rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
                 >
                   Kembali ke Bookings
-                </Link>
-                <Link
-                  href="/rooms"
-                  className="rounded-full bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:opacity-90"
-                >
-                  Booking Lagi
                 </Link>
               </div>
             </section>
@@ -562,7 +569,6 @@ export default function BookingDetailPage() {
 
                     {previewUrl && (
                       <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={previewUrl}
                           alt="Preview bukti pembayaran"
@@ -615,7 +621,6 @@ export default function BookingDetailPage() {
                       Bukti yang sudah tersimpan
                     </p>
                     <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={getImageUrl(booking.payment_proof.image)}
                         alt="Bukti pembayaran tersimpan"

@@ -1,239 +1,279 @@
-import { clearTokens, getAccessToken, getRefreshToken, setTokens } from "./auth";
+"use client";
+
+import { clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/lib/auth";
 import type {
-  ApiErrorShape,
-  BookingItem,
+  AuthResponse,
+  BookingCreatePayload,
+  BookingListResponse,
   BookingResponse,
-  CreateBookingPayload,
+  BookingResult,
   KostDetail,
-  KostItem,
-  LoginPayload,
-  PaginatedResponse,
-  RegisterPayload,
-  RegisterResponse,
-  RoomItem,
-  TokenResponse,
+  KostListParams,
+  KostListResponse,
+  RegisterTenantPayload,
+  RoomListParams,
+  RoomListResponse,
   UserProfile,
-} from "./types";
+} from "@/lib/types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
 
-if (!API_BASE_URL) {
-  throw new Error("NEXT_PUBLIC_API_BASE_URL belum di-set di .env.local");
+type RequestOptions = RequestInit & {
+  auth?: boolean;
+};
+
+type ExtendedProfilePayload = Partial<{
+  full_name: string;
+  first_name: string;
+  last_name: string;
+  phone_number: string;
+  gender: string;
+  birth_date: string;
+  occupation: string;
+  institution_name: string;
+  city_origin: string;
+  status_label: string;
+  education_level: string;
+  emergency_contact: string;
+  avatar_url: string;
+}>;
+
+function buildUrl(path: string) {
+  if (path.startsWith("http")) return path;
+  return `${API_BASE_URL}${path}`;
 }
 
-function getErrorMessage(data: unknown, fallback = "Terjadi kesalahan") {
+function buildQuery(params?: Record<string, string | number | boolean | undefined>) {
+  if (!params) return "";
+
+  const searchParams = new URLSearchParams();
+
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === "") return;
+    searchParams.set(key, String(value));
+  });
+
+  const query = searchParams.toString();
+  return query ? `?${query}` : "";
+}
+
+async function parseJsonSafe<T>(response: Response): Promise<T | null> {
+  const text = await response.text();
+
+  if (!text) return null;
+
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+function getErrorMessage(data: unknown, fallback: string) {
   if (!data || typeof data !== "object") return fallback;
 
-  const err = data as ApiErrorShape;
+  const record = data as Record<string, unknown>;
 
-  if (typeof err.detail === "string") return err.detail;
-  if (typeof err.message === "string") return err.message;
-  if (typeof err.pesan === "string") return err.pesan;
+  if (typeof record.detail === "string" && record.detail.trim()) {
+    return record.detail;
+  }
 
-  for (const value of Object.values(err)) {
-    if (Array.isArray(value) && typeof value[0] === "string") {
-      return value[0];
+  if (typeof record.pesan === "string" && record.pesan.trim()) {
+    return record.pesan;
+  }
+
+  for (const value of Object.values(record)) {
+    if (typeof value === "string" && value.trim()) {
+      return value;
     }
 
-    if (typeof value === "string") {
-      return value;
+    if (Array.isArray(value) && value.length > 0) {
+      const first = value[0];
+      if (typeof first === "string" && first.trim()) {
+        return first;
+      }
     }
   }
 
   return fallback;
 }
 
-async function parseJsonSafe(res: Response): Promise<unknown> {
-  const text = await res.text();
-
-  try {
-    return text ? JSON.parse(text) : null;
-  } catch {
-    return null;
-  }
-}
-
-function isTokenResponse(data: unknown): data is TokenResponse {
-  if (!data || typeof data !== "object") return false;
-
-  const maybeToken = data as Partial<TokenResponse>;
-  return (
-    typeof maybeToken.access === "string" &&
-    typeof maybeToken.refresh === "string"
-  );
-}
-
-function hasAccessToken(data: unknown): data is { access: string; refresh?: string } {
-  if (!data || typeof data !== "object") return false;
-
-  const maybeToken = data as { access?: unknown; refresh?: unknown };
-  return typeof maybeToken.access === "string";
-}
-
-export async function login(payload: LoginPayload): Promise<TokenResponse> {
-  const res = await fetch(`${API_BASE_URL}/users/auth/login/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await parseJsonSafe(res);
-
-  if (!res.ok) {
-    throw new Error(getErrorMessage(data, "Login gagal"));
-  }
-
-  if (!isTokenResponse(data)) {
-    throw new Error("Response login tidak valid");
-  }
-
-  return data;
-}
-
-export async function registerTenant(
-  payload: RegisterPayload
-): Promise<RegisterResponse> {
-  const res = await fetch(`${API_BASE_URL}/users/auth/register/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = await parseJsonSafe(res);
-
-  if (!res.ok) {
-    throw new Error(getErrorMessage(data, "Registrasi gagal"));
-  }
-
-  return (data ?? {}) as RegisterResponse;
-}
-
 export async function refreshAccessToken(): Promise<string | null> {
   const refresh = getRefreshToken();
-  if (!refresh) return null;
 
-  const res = await fetch(`${API_BASE_URL}/users/auth/refresh/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ refresh }),
-  });
-
-  const data = await parseJsonSafe(res);
-
-  if (!res.ok || !hasAccessToken(data)) {
+  if (!refresh) {
     clearTokens();
     return null;
   }
 
-  setTokens(data.access, data.refresh ?? refresh);
-  return data.access;
+  try {
+    const response = await fetch(buildUrl("/users/auth/refresh/"), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ refresh }),
+    });
+
+    const data = await parseJsonSafe<{ access?: string }>(response);
+
+    if (!response.ok || !data?.access) {
+      clearTokens();
+      return null;
+    }
+
+    setTokens(data.access, refresh);
+    return data.access;
+  } catch {
+    clearTokens();
+    return null;
+  }
 }
 
 export async function apiFetch<T>(
-  endpoint: string,
-  init?: RequestInit
+  path: string,
+  options: RequestOptions = {}
 ): Promise<T> {
-  let token = getAccessToken();
+  const { auth = true, headers, ...rest } = options;
 
-  const doRequest = async (bearer?: string) => {
-    const headers = new Headers(init?.headers || {});
+  const requestHeaders = new Headers(headers || {});
+  requestHeaders.set("Accept", "application/json");
 
-    if (!headers.has("Content-Type") && !(init?.body instanceof FormData)) {
-      headers.set("Content-Type", "application/json");
-    }
+  const isFormData = typeof FormData !== "undefined" && rest.body instanceof FormData;
 
-    if (bearer) {
-      headers.set("Authorization", `Bearer ${bearer}`);
-    }
+  if (!isFormData && !requestHeaders.has("Content-Type")) {
+    requestHeaders.set("Content-Type", "application/json");
+  }
 
-    return fetch(`${API_BASE_URL}${endpoint}`, {
-      ...init,
-      headers,
-    });
-  };
+  let accessToken = auth ? getAccessToken() : null;
 
-  let res = await doRequest(token ?? undefined);
+  if (auth && accessToken) {
+    requestHeaders.set("Authorization", `Bearer ${accessToken}`);
+  }
 
-  if (res.status === 401) {
-    const newAccess = await refreshAccessToken();
+  let response = await fetch(buildUrl(path), {
+    ...rest,
+    headers: requestHeaders,
+  });
 
-    if (newAccess) {
-      token = newAccess;
-      res = await doRequest(token);
+  if (auth && response.status === 401) {
+    const refreshedToken = await refreshAccessToken();
+
+    if (refreshedToken) {
+      const retryHeaders = new Headers(headers || {});
+      retryHeaders.set("Accept", "application/json");
+
+      if (!isFormData && !retryHeaders.has("Content-Type")) {
+        retryHeaders.set("Content-Type", "application/json");
+      }
+
+      retryHeaders.set("Authorization", `Bearer ${refreshedToken}`);
+
+      response = await fetch(buildUrl(path), {
+        ...rest,
+        headers: retryHeaders,
+      });
     }
   }
 
-  const data = await parseJsonSafe(res);
+  const data = await parseJsonSafe<T>(response);
 
-  if (!res.ok) {
-    throw new Error(getErrorMessage(data, "Request gagal"));
+  if (!response.ok) {
+    throw new Error(
+      getErrorMessage(data, `Request gagal dengan status ${response.status}`)
+    );
   }
 
   return data as T;
+}
+
+export async function login(payload: {
+  username: string;
+  password: string;
+}): Promise<AuthResponse> {
+  return apiFetch<AuthResponse>("/users/auth/login/", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function registerTenant(
+  payload: RegisterTenantPayload
+): Promise<{ pesan?: string; message?: string }> {
+  return apiFetch<{ pesan?: string; message?: string }>("/users/auth/register/", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function getMyProfile(): Promise<UserProfile> {
   return apiFetch<UserProfile>("/users/profile/");
 }
 
-export async function getMyBookings(): Promise<PaginatedResponse<BookingItem>> {
-  return apiFetch<PaginatedResponse<BookingItem>>("/bookings/");
+export async function updateMyProfile(
+  payload: ExtendedProfilePayload
+): Promise<UserProfile> {
+  return apiFetch<UserProfile>("/users/profile/", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
 }
 
-export async function getRooms(params?: {
-  status?: string;
-  kost?: number;
-  ordering?: string;
-  page?: number;
-}): Promise<PaginatedResponse<RoomItem>> {
-  const searchParams = new URLSearchParams();
+export async function getKosts(
+  params?: KostListParams
+): Promise<KostListResponse> {
+  const query = buildQuery({
+    search: params?.search,
+    ordering: params?.ordering,
+    page: params?.page,
+    page_size: params?.page_size,
+  });
 
-  if (params?.status) searchParams.set("status", params.status);
-  if (params?.kost) searchParams.set("kost", String(params.kost));
-  if (params?.ordering) searchParams.set("ordering", params.ordering);
-  if (params?.page) searchParams.set("page", String(params.page));
+  return apiFetch<KostListResponse>(`/kosts/${query}`, {
+    auth: false,
+  });
+}
 
-  const query = searchParams.toString();
-  return apiFetch<PaginatedResponse<RoomItem>>(
-    `/rooms/${query ? `?${query}` : ""}`
-  );
+export async function getKostDetail(id: string | number): Promise<KostDetail> {
+  return apiFetch<KostDetail>(`/kosts/${id}/`, {
+    auth: false,
+  });
+}
+
+export async function getRooms(
+  params?: RoomListParams
+): Promise<RoomListResponse> {
+  const query = buildQuery({
+    status: params?.status,
+    kost: params?.kost,
+    ordering: params?.ordering,
+    page: params?.page,
+    page_size: params?.page_size,
+  });
+
+  return apiFetch<RoomListResponse>(`/rooms/${query}`, {
+    auth: false,
+  });
 }
 
 export async function createBooking(
-  payload: CreateBookingPayload
-): Promise<BookingResponse> {
-  return apiFetch<BookingResponse>("/bookings/", {
+  payload: BookingCreatePayload
+): Promise<BookingResult> {
+  return apiFetch<BookingResult>("/bookings/", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
-export async function getKosts(params?: {
-  search?: string;
-  address?: string;
-  ordering?: string;
-  page?: number;
-}): Promise<PaginatedResponse<KostItem>> {
-  const searchParams = new URLSearchParams();
-
-  if (params?.search) searchParams.set("search", params.search);
-  if (params?.address) searchParams.set("address", params.address);
-  if (params?.ordering) searchParams.set("ordering", params.ordering);
-  if (params?.page) searchParams.set("page", String(params.page));
-
-  const query = searchParams.toString();
-
-  return apiFetch<PaginatedResponse<KostItem>>(
-    `/kosts/${query ? `?${query}` : ""}`
-  );
+export async function getMyBookings(): Promise<BookingListResponse> {
+  return apiFetch<BookingListResponse>("/bookings/");
 }
 
-export async function getKostDetail(id: number | string): Promise<KostDetail> {
-  return apiFetch<KostDetail>(`/kosts/${id}/`);
+export async function getBookingDetail(
+  id: string | number
+): Promise<BookingResponse> {
+  return apiFetch<BookingResponse>(`/bookings/${id}/`);
 }
