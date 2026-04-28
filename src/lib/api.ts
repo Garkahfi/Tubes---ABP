@@ -39,6 +39,38 @@ type ExtendedProfilePayload = Partial<{
   avatar_url: string;
 }>;
 
+export type RoomDetailResponse = {
+  id: number;
+  kost: number;
+  room_number?: string;
+  price?: string | number;
+  status?: string;
+  description?: string;
+  images?: Array<{
+    id: number;
+    image: string;
+    caption?: string;
+    created_at?: string;
+  }>;
+  created_at?: string;
+};
+
+export type PaymentMethodItem = {
+  id: number;
+  kost: number;
+  name: string;
+  image?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type PaymentMethodListResponse = {
+  count?: number;
+  next?: string | null;
+  previous?: string | null;
+  results?: PaymentMethodItem[];
+};
+
 function buildUrl(path: string) {
   if (path.startsWith("http")) return path;
   return `${API_BASE_URL}${path}`;
@@ -257,6 +289,20 @@ export async function getRooms(
   return apiFetch<RoomListResponse>(`/rooms/${query}`, {
     auth: false,
   });
+}
+
+export async function getRoomDetail(
+  id: string | number
+): Promise<RoomDetailResponse> {
+  return apiFetch<RoomDetailResponse>(`/rooms/${id}/`);
+}
+
+export async function getKostPaymentMethods(
+  kostId: string | number
+): Promise<PaymentMethodListResponse> {
+  return apiFetch<PaymentMethodListResponse>(
+    `/kosts/${kostId}/payment-methods/`
+  );
 }
 
 export async function createBooking(
